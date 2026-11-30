@@ -46,7 +46,7 @@ services:
     # in das Volume; bis dahin meldet Uke „gerade nicht erreichbar“.
     # Modell: Qwen3-30B-A3B Instruct 2507 (Mixture of Experts, je Token nur ~3B aktiv: schnell und genau, ohne Denk-Modus).
     # Weniger RAM (~6 GB): --hf-repo Qwen/Qwen3-8B-GGUF --hf-file Qwen3-8B-Q4_K_M.gguf
-    image: ghcr.io/ggml-org/llama.cpp:server-vulkan-b12767
+    image: ghcr.io/ggml-org/llama.cpp:server-vulkan-b12843
     container_name: judo_portal_llm
     restart: unless-stopped
     command:
