@@ -520,8 +520,10 @@ Erreichbar unter `https://judo.tlandsberger.de`.
 Dazu `judo_portal_llm`: das Sprachmodell (llama.cpp, Qwen3-30B-A3B Instruct 2507) für den Assistenten „Uke“, nur im internen Netz
 `judo_portal`, mit der Arc-Grafik über `/dev/dri` und höchstens 24 GB RAM. Beim ersten Start lädt er das Modell
 (~18 GB) ins Volume `judo_portal_models`; restic nimmt das Volume aus (lässt sich neu laden). Prüfen:
-`docker exec judo_portal python manage.py assistant_benchmark`. Abschalten: `PORTAL_ASSISTANT_URL` leeren und den
-Dienst entfernen.
+`docker exec judo_portal python manage.py assistant_benchmark`. **Derzeit abgeschaltet:** `PORTAL_ASSISTANT_URL` ist
+leer und der Dienst steht im Compose-Profil `uke`, startet also nicht. Einschalten: die Zeile `profiles` beim Dienst
+entfernen und bei Portal und/oder Testinstanz `PORTAL_ASSISTANT_URL=http://judo_portal_llm:8080` eintragen. Das Modell
+läuft nur einmal und dient beiden.
 
 | Variable                   | Wert                                                                                   |
 |----------------------------|----------------------------------------------------------------------------------------|
@@ -531,6 +533,7 @@ Dienst entfernen.
 | `JUDO_EMAIL_PASSWORD`      | Passwort des IONOS-Postfachs                                                           |
 | `JUDO_VAPID_PUBLIC_KEY`    | Optional, für Push-Benachrichtigungen. Erzeugen: `docker exec judo_portal python manage.py generate_vapid_keys` |
 | `JUDO_VAPID_PRIVATE_KEY`   | Optional, privater Schlüssel dazu (geheim halten; ein neues Paar beendet alle Push-Abos) |
+| `JUDO_TEST_SECRET_KEY`     | Geheimschlüssel der Testinstanz, nicht der der Produktion: `openssl rand -base64 48`     |
 
 **Cloudflare Access: Portal freigeben** (einmalig, sonst sehen Vereinsmitglieder das OTP):
 
@@ -544,8 +547,22 @@ selbst (Passkey, Passwort oder Code per Mail).
 **Erster Start:** Nach dem Deploy kommt die Einladung an `JUDO_INITIAL_ADMIN_EMAIL` (der Link steht zur Not auch im
 Log: `docker logs judo_portal`). Link öffnen, Einladung annehmen, Passkey oder Passwort einrichten.
 
-**Updates:** Das Portal veröffentlicht sonntags automatisch neue Versionen. Renovate aktualisiert den Image-Tag hier;
-Patch und Minor werden automatisch gemergt.
+**Updates:** Das Portal veröffentlicht sonntags automatisch neue Versionen. Die Version steht fest in der Compose-Datei;
+Renovate hebt sie an, Patch und Minor werden automatisch gemergt, Major nur nach Freigabe.
 
 **Restore:** Container stoppen, im Volume `backups/portal-JJJJ-MM-TT.sqlite3` nach `portal.sqlite3` kopieren,
 `portal.sqlite3-wal` und `-shm` löschen, Container starten.
+
+**Testinstanz** (Dienst `judo_portal_test` im selben Stack, judo-portal ADR 0029): unter
+`https://judo-test.tlandsberger.de` mit dem Stand von `main`. Nach jedem Merge mit grüner CI pusht das Portal-Repo
+das Image `ghcr.io/tlandsberger/judo-portal:main`; damit Portainer es ohne Git-Änderung holt, bleiben am Stack
+**Re-pull image** und **Force redeployment** eingeschaltet. Die Version steht im Fuß der Seite als `main-<Commit>`.
+
+- **Daten:** eigenes, leeres Volume `judo_portal_test_data`, keine Kopie der Produktion.
+- **Mails** gehen echt über das IONOS-Postfach raus, mit dem Absendernamen „Wedeler TSV Judo (Test)“.
+- **Ohne** Push-Benachrichtigungen; Uke wie bei der Produktion (derzeit aus).
+- **Zugang:** keine eigene Cloudflare-Access-Application, extern gilt die Wildcard `*.tlandsberger.de` (OTP), im LAN
+  direkt erreichbar. Andere Tester gibst du in der Wildcard-Policy per Mail-Adresse frei.
+- **Zurücksetzen:** `docker stop judo_portal_test && docker rm judo_portal_test`, Volume
+  `judo-portal_judo_portal_test_data` löschen, Stack neu deployen; danach kommt wieder die Einladung an
+  `JUDO_INITIAL_ADMIN_EMAIL`.

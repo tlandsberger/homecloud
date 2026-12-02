@@ -2,12 +2,12 @@
 # Portal: Django mit eingebauter Anmeldung und SQLite im Volume /data (inkl. nächtlicher Backups).
 # Dazu das Sprachmodell für den Assistenten „Uke“ (judo-portal ADR 0028), nur im internen Netz judo_portal.
 # Öffentlich unter https://judo.tlandsberger.de (Cloudflare-Access-Bypass, siehe README).
+# Außerdem die Testinstanz judo_portal_test mit dem Stand von main unter https://judo-test.tlandsberger.de
+# (judo-portal ADR 0029): bewusst als eigener, weitgehend kopierter Dienst, damit alles in einer Datei bleibt.
 services:
   judo_portal:
-    # Eigenes Image: immer die neueste Release-Version (ohne Renovate). Damit Portainer sie ohne Git-Änderung holt,
-    # sind am Stack „Re-pull image“ und „Force redeployment“ eingeschaltet.
-    # Zurückrollen: vorübergehend eine feste Version eintragen, z. B. :0.4.0
-    image: ghcr.io/tlandsberger/judo-portal:latest
+    # Feste Release-Version, Renovate hebt sie an (Patch/Minor automatisch). Zurückrollen: ältere Version eintragen.
+    image: ghcr.io/tlandsberger/judo-portal:0.20.0
     pull_policy: always
     container_name: judo_portal
     restart: unless-stopped
@@ -24,8 +24,9 @@ services:
       # Push-Benachrichtigungen; leer = alles per Mail
       - PORTAL_VAPID_PUBLIC_KEY=${JUDO_VAPID_PUBLIC_KEY:-}
       - PORTAL_VAPID_PRIVATE_KEY=${JUDO_VAPID_PRIVATE_KEY:-}
-      # Assistent Uke; leer = aus
-      - PORTAL_ASSISTANT_URL=http://judo_portal_llm:8080
+      # Assistent Uke; leer = aus. Vorübergehend aus, zum Einschalten: http://judo_portal_llm:8080
+      # (und beim Dienst judo_portal_llm die Zeile „profiles“ entfernen)
+      - PORTAL_ASSISTANT_URL=
       - TZ=Europe/Berlin
     volumes:
       - judo_portal_data:/data
@@ -40,12 +41,51 @@ services:
       - "traefik.http.services.judo.loadbalancer.server.port=8000"
       - "traefik.docker.network=proxy"
 
+
+  judo_portal_test:
+    # Testinstanz: Nach jedem Merge mit grüner CI pusht das Portal-Repo das Image :main. Damit Portainer es ohne
+    # Git-Änderung holt, sind am Stack „Re-pull image“ und „Force redeployment“ eingeschaltet. Eigene, leere Daten,
+    # echte Mails mit dem Absendernamen „… (Test)“, ohne Push-Benachrichtigungen. Extern hinter Cloudflare Access
+    # (Wildcard, kein Bypass).
+    image: ghcr.io/tlandsberger/judo-portal:main
+    pull_policy: always
+    container_name: judo_portal_test
+    restart: unless-stopped
+    environment:
+      - PORTAL_SECRET_KEY=${JUDO_TEST_SECRET_KEY}
+      - PORTAL_BASE_URL=https://judo-test.tlandsberger.de
+      - PORTAL_ALLOWED_HOSTS=judo-test.tlandsberger.de
+      - PORTAL_INITIAL_ADMIN_EMAIL=${JUDO_INITIAL_ADMIN_EMAIL}
+      - PORTAL_EMAIL_HOST=smtp.ionos.de
+      - PORTAL_EMAIL_PORT=587
+      - PORTAL_EMAIL_USER=${JUDO_EMAIL_USER}
+      - PORTAL_EMAIL_PASSWORD=${JUDO_EMAIL_PASSWORD}
+      - PORTAL_EMAIL_FROM=Wedeler TSV Judo (Test) <${JUDO_EMAIL_USER}>
+      # Assistent Uke; vorübergehend aus wie in der Produktion (Modell gemeinsam: http://judo_portal_llm:8080)
+      - PORTAL_ASSISTANT_URL=
+      - TZ=Europe/Berlin
+    volumes:
+      - judo_portal_test_data:/data
+    networks:
+      - proxy
+      - judo_portal
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.judo-test.rule=Host(`judo-test.tlandsberger.de`)"
+      - "traefik.http.routers.judo-test.entrypoints=websecure,cloudflare"
+      - "traefik.http.routers.judo-test.tls.certresolver=letsencrypt"
+      - "traefik.http.services.judo-test.loadbalancer.server.port=8000"
+      - "traefik.docker.network=proxy"
+
   judo_portal_llm:
     # llama.cpp mit Vulkan auf der Arc-Grafik des NUC (/dev/dri); ohne Grafik rechnet er auf der CPU.
     # Keine Traefik-Route: nur das Portal spricht ihn an. Beim ersten Start lädt er das Modell (~18 GB) von Hugging Face
     # in das Volume; bis dahin meldet Uke „gerade nicht erreichbar“.
     # Modell: Qwen3-30B-A3B Instruct 2507 (Mixture of Experts, je Token nur ~3B aktiv: schnell und genau, ohne Denk-Modus).
     # Weniger RAM (~6 GB): --hf-repo Qwen/Qwen3-8B-GGUF --hf-file Qwen3-8B-Q4_K_M.gguf
+    # Ein Modell für Produktion und Testinstanz. Vorübergehend abgeschaltet: Dienste mit „profiles“ startet Compose nur,
+    # wenn das Profil aktiv ist. Zum Einschalten die Zeile entfernen.
+    profiles: ["uke"]
     image: ghcr.io/ggml-org/llama.cpp:server-vulkan-b12843
     container_name: judo_portal_llm
     restart: unless-stopped
@@ -78,6 +118,7 @@ services:
 
 volumes:
   judo_portal_data:
+  judo_portal_test_data:
   # Ohne Backup (infrastructure/backup/backup.sh), das Modell lässt sich neu laden
   judo_portal_models:
 
