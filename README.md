@@ -560,7 +560,8 @@ das Image `ghcr.io/tlandsberger/judo-portal:main`; damit Portainer es ohne Git-�
 
 - **Daten:** eigenes, leeres Volume `judo_portal_test_data`, keine Kopie der Produktion.
 - **Mails** gehen echt über das IONOS-Postfach raus, mit dem Absendernamen „Wedeler TSV Judo (Test)“.
-- **Ohne** Push-Benachrichtigungen; Uke wie bei der Produktion (derzeit aus).
+- **Push-Benachrichtigungen** mit demselben Schlüsselpaar wie die Produktion (`JUDO_VAPID_*`); Abos gelten je Domain,
+  auf dem Handy also getrennt je Instanz einschalten. Uke wie bei der Produktion (derzeit aus).
 - **Zugang:** keine eigene Cloudflare-Access-Application, extern gilt die Wildcard `*.tlandsberger.de` (OTP), im LAN
   direkt erreichbar. Andere Tester gibst du in der Wildcard-Policy per Mail-Adresse frei.
 - **Zurücksetzen:** `docker stop judo_portal_test && docker rm judo_portal_test`, Volume

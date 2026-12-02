@@ -45,7 +45,7 @@ services:
   judo_portal_test:
     # Testinstanz: Nach jedem Merge mit grüner CI pusht das Portal-Repo das Image :main. Damit Portainer es ohne
     # Git-Änderung holt, sind am Stack „Re-pull image“ und „Force redeployment“ eingeschaltet. Eigene, leere Daten,
-    # echte Mails mit dem Absendernamen „… (Test)“, ohne Push-Benachrichtigungen. Extern hinter Cloudflare Access
+    # echte Mails mit dem Absendernamen „… (Test)“, Push-Benachrichtigungen wie in der Produktion. Extern hinter Cloudflare Access
     # (Wildcard, kein Bypass).
     image: ghcr.io/tlandsberger/judo-portal:main
     pull_policy: always
@@ -61,6 +61,10 @@ services:
       - PORTAL_EMAIL_USER=${JUDO_EMAIL_USER}
       - PORTAL_EMAIL_PASSWORD=${JUDO_EMAIL_PASSWORD}
       - PORTAL_EMAIL_FROM=Wedeler TSV Judo (Test) <${JUDO_EMAIL_USER}>
+      # Push-Benachrichtigungen mit dem Schlüsselpaar der Produktion: Abos gelten je Domain, die Instanzen kommen sich
+      # nicht in die Quere, und es gibt kein zweites Paar zu pflegen.
+      - PORTAL_VAPID_PUBLIC_KEY=${JUDO_VAPID_PUBLIC_KEY:-}
+      - PORTAL_VAPID_PRIVATE_KEY=${JUDO_VAPID_PRIVATE_KEY:-}
       # Assistent Uke; vorübergehend aus wie in der Produktion (Modell gemeinsam: http://judo_portal_llm:8080)
       - PORTAL_ASSISTANT_URL=
       - TZ=Europe/Berlin
