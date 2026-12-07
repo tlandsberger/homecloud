@@ -90,7 +90,7 @@ services:
     # Ein Modell für Produktion und Testinstanz. Vorübergehend abgeschaltet: Dienste mit „profiles“ startet Compose nur,
     # wenn das Profil aktiv ist. Zum Einschalten die Zeile entfernen.
     profiles: ["uke"]
-    image: ghcr.io/ggml-org/llama.cpp:server-vulkan-b12843
+    image: ghcr.io/ggml-org/llama.cpp:server-vulkan-b13024
     container_name: judo_portal_llm
     restart: unless-stopped
     command:
