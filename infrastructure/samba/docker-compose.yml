@@ -14,8 +14,16 @@ services:
       - SAMBA_CONF_KERBEROS_METHOD=secrets only
       - ACCOUNT_smb=${SMB_PASSWORD}
       - UID_smb=1000
-      - SAMBA_VOLUME_CONFIG_media=[media]; path=/mnt/media; valid users = smb; read only = no; browseable = yes
-      - SAMBA_VOLUME_CONFIG_docker_volumes=[docker-volumes]; path=/var/lib/docker/volumes; valid users = smb; read only = no; browseable = yes
+      # force user = root: Die Media-Disk gehört root (exFAT/NTFS ohne uid=-Mount bzw. von
+      # Containern als root angelegte Ordner auf ext4). Ohne force user schreibt Samba als
+      # UID 1000 und bekommt "Zugriff verweigert". Login bleibt auf den Benutzer smb beschränkt.
+      - SAMBA_VOLUME_CONFIG_media=[media]; path=/mnt/media; valid users = smb; read only = no; browseable = yes; force user = root; force group = root
+      # Docker legt /var/lib/docker/volumes mit Modus 0701 (root) an: UID 1000 darf den Ordner
+      # betreten, aber nicht auflisten – der Share erscheint leer. Die Volume-Inhalte gehören
+      # zudem verschiedenen UIDs. Daher auch hier force user = root.
+      - SAMBA_VOLUME_CONFIG_docker_volumes=[docker-volumes]; path=/var/lib/docker/volumes; valid users = smb; read only = no; browseable = yes; force user = root; force group = root
     volumes:
-      - /mnt/media:/mnt/media
+      # rslave: /mnt/media ist ein systemd-Automount; ohne Propagation sieht der Container
+      # ggf. nur den leeren (root-eigenen) Mount-Punkt statt der eingehängten Disk.
+      - /mnt/media:/mnt/media:rslave
       - /var/lib/docker/volumes:/var/lib/docker/volumes
