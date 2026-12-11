@@ -177,14 +177,38 @@
         mode: "0755"
       when: media_uuid != ""
 
+    - name: Dateisystem der Medien-Partition ermitteln
+      ansible.builtin.command: blkid -s TYPE -o value "/dev/disk/by-uuid/{{ media_uuid }}"
+      register: media_fstype
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when: media_uuid != ""
+
+    # exFAT/NTFS kennen keine Unix-Rechte: ohne uid/gid gehört alles root (0755) und
+    # Samba (Benutzer smb, UID 1000) kann nicht schreiben. ext4 nutzt echte Besitzer.
     - name: /mnt/media in fstab eintragen (Automount on-demand)
       ansible.posix.mount:
         path: /mnt/media
         src: "UUID={{ media_uuid }}"
-        fstype: auto
-        opts: nofail,noauto,x-systemd.automount,x-systemd.device-timeout=10
+        fstype: "{{ media_fstype.stdout | default('', true) | trim or 'auto' }}"
+        opts: >-
+          nofail,noauto,x-systemd.automount,x-systemd.device-timeout=10{{
+          ',uid=1000,gid=1000,fmask=0113,dmask=0002'
+          if (media_fstype.stdout | default('') | trim) in ['exfat', 'ntfs', 'ntfs3']
+          else '' }}
         state: present
+      register: media_fstab
       when: media_uuid != ""
+
+    - name: Hinweis – Media-Disk neu einhängen
+      ansible.builtin.debug:
+        msg: >-
+          Mount-Optionen von /mnt/media wurden geändert. Sie greifen erst nach einem
+          Reboot (oder: Stacks samba/jellyfin/backup stoppen, 'sudo umount /mnt/media', Stacks starten).
+      when:
+        - media_uuid != ""
+        - media_fstab is changed
 
     - name: systemd daemon-reload für Automount-Units
       ansible.builtin.systemd:
