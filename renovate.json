@@ -37,6 +37,11 @@
       "matchPackageNames": ["ghcr.io/ggml-org/llama.cpp"],
       "versioning": "regex:^server-vulkan-b(?<patch>\\d+)$",
       "schedule": ["before 6am on monday"]
+    },
+    {
+      "description": "Samba-Image: Tags a<alpine>-s<samba>-r<rebuild>. Samba-Version = major.minor.patch, Alpine-Minor/-Patch = build/revision (reine Alpine-Updates zählen als Patch)",
+      "matchPackageNames": ["ghcr.io/servercontainers/samba"],
+      "versioning": "regex:^a\\d+\\.(?<build>\\d+)\\.(?<revision>\\d+)-s(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-r\\d+$"
     }
   ]
 }

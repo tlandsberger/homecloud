@@ -284,6 +284,11 @@ Diese wird unter `/mnt/media` mit systemd-Automount eingebunden (On-Demand-Mount
 beim ersten Zugriff, 10s Timeout). Unterstützt ext4, exFAT und NTFS.
 Wird von Samba, Jellyfin und dem Backup-Stack genutzt.
 
+exFAT und NTFS werden mit `uid=1000,gid=1000` eingehängt, damit der Samba-Benutzer
+`smb` (UID 1000) ohne Root-Rechte schreiben kann. Bei ext4 einmalig
+`sudo chown -R 1000:1000 /mnt/media` ausführen. Geänderte Mount-Optionen greifen
+erst nach einem Reboot.
+
 ---
 
 ### Schritt 3 – FritzBox konfigurieren
@@ -483,9 +488,15 @@ Keine Secrets erforderlich – alle Konfigurationen sind im Compose-File enthalt
 
 #### infrastructure/samba
 
-| Variable       | Wert                                              |
-|----------------|---------------------------------------------------|
-| `SMB_PASSWORD` | Passwort für den Samba-Benutzer `smb` (beliebig)  |
+| Variable             | Wert                                                                 |
+|----------------------|----------------------------------------------------------------------|
+| `SMB_PASSWORD`       | Passwort für den Samba-Benutzer `smb` (Share `media`, lesen/schreiben) |
+| `SMB_ADMIN_PASSWORD` | Passwort für den Samba-Benutzer `smbadmin` (Share `docker-volumes`, nur lesen) |
+
+Samba ist nur aus dem LAN erreichbar (`enp87s0`, `192.168.11.0/24`, IPv6 link-local/ULA),
+spricht nur SMB 3.1.1 mit erzwungener Signierung und Verschlüsselung und lauscht nur auf
+Port 445 (kein NetBIOS). Verbindung z. B. über `\\192.168.11.11\media` bzw.
+`smb://192.168.11.11/media`.
 
 #### application/homeassistant
 
