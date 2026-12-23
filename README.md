@@ -457,6 +457,7 @@ Für jeden Stack in Portainer: **Stacks → Add stack → Repository**
 | 9           | `nextcloud`     | `application/nextcloud/docker-compose.yml`       |
 | 10          | `windows`       | `application/windows/docker-compose.yml`         |
 | 11          | `judo-portal`   | `application/judo-portal/docker-compose.yml`     |
+| 12          | `sport-club-portal` | `application/sport-club-portal/docker-compose.yml` |
 
 Nach dem Deploy von CoreDNS: **FritzBox DHCP-DNS auf NUC-IP umstellen** (Schritt 3.2).
 
@@ -543,6 +544,29 @@ läuft nur einmal und dient beiden.
 
 Die spezifischere Application hat Vorrang vor der Wildcard `*.tlandsberger.de`. Die Anmeldung übernimmt das Portal
 selbst (Passkey, Passwort oder Code per Mail).
+
+#### application/sport-club-portal
+
+Vereinsneutrales Vereinsportal ([tlandsberger/sport-club-portal](https://github.com/tlandsberger/sport-club-portal),
+Details in dessen `docs/betrieb.md`). Vorerst nur die **Testinstanz** `sport_club_portal_test` mit dem Image `:main`
+unter `https://wtsv-portal-test.tlandsberger.de`, Daten im Volume `sport_club_portal_test_data` (inkl. täglicher
+Datenbank-Backups um 02:00 in `backups/`, die restic mitsichert). Die Produktion kommt nach dem ersten Release dazu.
+
+**Keine Variablen in Portainer:** Geheimschlüssel und Schlüssel für Push-Benachrichtigungen erzeugt das Portal beim
+ersten Start selbst und legt sie im Volume ab. Den Geheimschlüssel kannst du im Portal unter „Verein“ → „Schlüssel“
+exportieren und importieren, etwa um eine alte Datenbank in einem neuen Container zu nutzen.
+
+Beim Anlegen des Stacks in Portainer zusätzlich **„Re-pull image“** und **„Force redeployment“** einschalten, damit
+jedes neue `:main` ankommt. Extern bleibt die Testinstanz hinter Cloudflare Access (Wildcard, kein Bypass).
+
+**Erster Start:**
+
+1. Einrichtungscode aus dem Log holen: `docker logs sport_club_portal_test`
+2. `https://wtsv-portal-test.tlandsberger.de` öffnen, mit dem Code den ersten Vereinsadministrator anlegen
+3. Zuerst unter „Verein“ → „E-Mail-Versand“ den Mail-Versand einrichten (sonst kommen Einladungen und
+   Löschnachrichten nicht an), dann Verein, Abteilungen und Personen (CSV-Import)
+4. Vor der ersten Nacht die Personenliste mit dem Filter „Löschung vorgemerkt“ prüfen (siehe `docs/betrieb.md` des
+   Portals)
 
 **Erster Start:** Nach dem Deploy kommt die Einladung an `JUDO_INITIAL_ADMIN_EMAIL` (der Link steht zur Not auch im
 Log: `docker logs judo_portal`). Link öffnen, Einladung annehmen, Passkey oder Passwort einrichten.
