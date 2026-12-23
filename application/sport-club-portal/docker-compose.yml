@@ -1,0 +1,40 @@
+# Vereinsportal (https://github.com/tlandsberger/sport-club-portal, docs/betrieb.md): Django mit eingebauter Anmeldung
+# und SQLite im Volume /data (inkl. nächtlicher Datenbank-Backups um 02:00, die restic mitsichert).
+# Vorerst nur die Testinstanz mit dem Stand von main unter https://wtsv-portal-test.tlandsberger.de; die Produktion
+# folgt nach dem ersten Release als eigener Dienst in dieser Datei.
+#
+# Keine geheimen Variablen: Das Portal erzeugt Geheimschlüssel (/data/secret_key) und Schlüssel für
+# Push-Benachrichtigungen beim ersten Start selbst. Mail-Versand und erster Vereinsadministrator werden im Portal
+# eingerichtet (Einrichtungscode im Log: docker logs sport_club_portal_test).
+services:
+  sport_club_portal_test:
+    # Nach jedem Merge mit grüner CI pusht das Portal-Repo das Image :main. Damit Portainer es ohne Git-Änderung holt,
+    # sind am Stack „Re-pull image“ und „Force redeployment“ eingeschaltet. Extern hinter Cloudflare Access
+    # (Wildcard, kein Bypass).
+    image: ghcr.io/tlandsberger/sport-club-portal:main
+    pull_policy: always
+    container_name: sport_club_portal_test
+    restart: unless-stopped
+    environment:
+      - PORTAL_BASE_URL=https://wtsv-portal-test.tlandsberger.de
+      - PORTAL_ALLOWED_HOSTS=wtsv-portal-test.tlandsberger.de
+      - TZ=Europe/Berlin
+    volumes:
+      - sport_club_portal_test_data:/data
+    networks:
+      - proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.wtsv-portal-test.rule=Host(`wtsv-portal-test.tlandsberger.de`)"
+      - "traefik.http.routers.wtsv-portal-test.entrypoints=websecure,cloudflare"
+      - "traefik.http.routers.wtsv-portal-test.tls.certresolver=letsencrypt"
+      - "traefik.http.services.wtsv-portal-test.loadbalancer.server.port=8000"
+      - "traefik.docker.network=proxy"
+
+volumes:
+  sport_club_portal_test_data:
+
+networks:
+  proxy:
+    external: true
+    name: proxy
