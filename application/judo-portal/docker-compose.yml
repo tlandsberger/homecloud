@@ -31,7 +31,7 @@ services:
     volumes:
       - judo_portal_data:/data
     networks:
-      - proxy
+      - web
       - judo_portal
     labels:
       - "traefik.enable=true"
@@ -39,7 +39,7 @@ services:
       - "traefik.http.routers.judo.entrypoints=websecure,cloudflare"
       - "traefik.http.routers.judo.tls.certresolver=letsencrypt"
       - "traefik.http.services.judo.loadbalancer.server.port=8000"
-      - "traefik.docker.network=proxy"
+      - "traefik.docker.network=web"
 
 
   judo_portal_test:
@@ -71,7 +71,7 @@ services:
     volumes:
       - judo_portal_test_data:/data
     networks:
-      - proxy
+      - web
       - judo_portal
     labels:
       - "traefik.enable=true"
@@ -79,7 +79,7 @@ services:
       - "traefik.http.routers.judo-test.entrypoints=websecure,cloudflare"
       - "traefik.http.routers.judo-test.tls.certresolver=letsencrypt"
       - "traefik.http.services.judo-test.loadbalancer.server.port=8000"
-      - "traefik.docker.network=proxy"
+      - "traefik.docker.network=web"
 
   judo_portal_llm:
     # llama.cpp mit Vulkan auf der Arc-Grafik des NUC (/dev/dri); ohne Grafik rechnet er auf der CPU.
@@ -127,8 +127,8 @@ volumes:
   judo_portal_models:
 
 networks:
-  proxy:
+  web:
     external: true
-    name: proxy
+    name: web
   # Portal ↔ Sprachmodell; nicht intern, weil der Modell-Dienst beim ersten Start das Modell herunterlädt
   judo_portal:

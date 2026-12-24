@@ -12,20 +12,20 @@ services:
     environment:
       - TZ=Europe/Berlin
     networks:
-      - proxy
+      - web
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.jellyfin.rule=Host(`jellyfin.tlandsberger.de`)"
       - "traefik.http.routers.jellyfin.entrypoints=websecure,cloudflare"
       - "traefik.http.routers.jellyfin.tls.certresolver=letsencrypt"
       - "traefik.http.services.jellyfin.loadbalancer.server.port=8096"
-      - "traefik.docker.network=proxy"
+      - "traefik.docker.network=web"
 
 volumes:
   jellyfin_config:
   jellyfin_cache:
 
 networks:
-  proxy:
+  web:
     external: true
-    name: proxy
+    name: web

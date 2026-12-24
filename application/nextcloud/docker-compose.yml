@@ -30,7 +30,7 @@ services:
       - POSTGRES_PASSWORD=${NEXTCLOUD_DB_PASSWORD}
       - NEXTCLOUD_TRUSTED_DOMAINS=nextcloud.tlandsberger.de
       - REDIS_HOST=nextcloud_redis
-      - TRUSTED_PROXIES=172.18.0.0/16
+      - TRUSTED_PROXIES=10.250.1.2
       - OVERWRITEPROTOCOL=https
       - OVERWRITEHOST=nextcloud.tlandsberger.de
       - OVERWRITECLIURL=https://nextcloud.tlandsberger.de
@@ -41,14 +41,14 @@ services:
       - nextcloud_redis
     networks:
       - nextcloud
-      - proxy
+      - web
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.nextcloud.rule=Host(`nextcloud.tlandsberger.de`)"
       - "traefik.http.routers.nextcloud.entrypoints=websecure,cloudflare"
       - "traefik.http.routers.nextcloud.tls.certresolver=letsencrypt"
       - "traefik.http.services.nextcloud.loadbalancer.server.port=80"
-      - "traefik.docker.network=proxy"
+      - "traefik.docker.network=web"
 
 volumes:
   nextcloud_data:
@@ -57,6 +57,6 @@ volumes:
 networks:
   nextcloud:
     driver: bridge
-  proxy:
+  web:
     external: true
-    name: proxy
+    name: web

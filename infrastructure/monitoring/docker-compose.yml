@@ -47,14 +47,15 @@ services:
         target: /etc/prometheus/prometheus.yml
     networks:
       - monitoring
-      - proxy
+      - web
+      - metrics
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.prometheus.rule=Host(`prometheus.tlandsberger.de`)"
       - "traefik.http.routers.prometheus.entrypoints=websecure,cloudflare"
       - "traefik.http.routers.prometheus.tls.certresolver=letsencrypt"
       - "traefik.http.services.prometheus.loadbalancer.server.port=9090"
-      - "traefik.docker.network=proxy"
+      - "traefik.docker.network=web"
 
   cadvisor:
     image: ghcr.io/google/cadvisor:v0.61.1
@@ -117,14 +118,14 @@ services:
         target: /etc/grafana/provisioning/datasources/datasources.yml
     networks:
       - monitoring
-      - proxy
+      - web
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.grafana.rule=Host(`grafana.tlandsberger.de`)"
       - "traefik.http.routers.grafana.entrypoints=websecure,cloudflare"
       - "traefik.http.routers.grafana.tls.certresolver=letsencrypt"
       - "traefik.http.services.grafana.loadbalancer.server.port=3000"
-      - "traefik.docker.network=proxy"
+      - "traefik.docker.network=web"
     depends_on:
       - loki
       - prometheus
@@ -138,9 +139,13 @@ volumes:
 networks:
   monitoring:
     driver: bridge
-  proxy:
+  web:
     external: true
-    name: proxy
+    name: web
+  # Prometheus → Traefik und CoreDNS (im Netz „web“ erreichen sich Container nicht)
+  metrics:
+    external: true
+    name: metrics
 
 configs:
   loki_config:

@@ -101,8 +101,21 @@ Traefik bezieht Let's Encrypt-Zertifikate über **DNS-Challenge** – kein einge
 
 | Netzwerk | Typ    | Zweck                                            |
 |----------|--------|--------------------------------------------------|
-| `proxy`  | extern | Verbindet Traefik und alle Services |
+| `web`    | vom Playbook angelegt, `10.250.1.0/24` | Traefik (feste IP `10.250.1.2`) und alle Services mit Route. Container erreichen sich darin **nicht**, nur Traefik darf Verbindungen aufbauen |
+| `metrics` | vom Playbook angelegt | Prometheus fragt darüber Traefik und CoreDNS ab |
 | `cloudflare` | vom cloudflared-Stack angelegt, `10.250.0.0/24` | Nur cloudflared und Traefik (Eingang `cloudflare`, Port 8443, nicht am Host freigegeben) |
+
+**Isolierung:** `web` hat `enable_icc=false`, Docker blockiert also jede Verbindung zwischen den Containern. Die Regeln aus
+`host/docker-firewall.sh` (systemd-Unit `docker-firewall.service`) erlauben nur Traefik den Verbindungsaufbau. Außerdem
+dürfen Container keine Ports des Hosts ansprechen (Portainer, RDP, Traefik ...), nur DNS. Verbindungen ins Internet und ins
+LAN bleiben möglich.
+
+- **Neuer Service:** nur Netz `web` und Traefik-Labels (`traefik.docker.network=web`), sonst nichts.
+- **Zwei Container sollen miteinander reden:** gemeinsames Zusatznetz anlegen. Hängen beide auch in `web`, dort einen
+  `alias` vergeben und diesen ansprechen, denn der Containername kann auf die blockierte Adresse in `web` auflösen
+  (Beispiel: `traefik-metrics` in `infrastructure/traefik`).
+- **Prüfen:** `systemctl status docker-firewall` und `docker exec jellyfin curl -m 3 http://grafana:3000` (muss scheitern).
+- Setzt Dockers iptables-Backend voraus (`docker info | grep -i firewall`).
 
 **Echte Besucher-IP:** Cloudflare trägt die IP der Besucher in `X-Forwarded-For` ein. Traefik übernimmt den Header am
 Eingang `cloudflare` nur aus dem Netz `cloudflare` (`forwardedHeaders.trustedIPs`) und hängt die cloudflared-IP an. Am
@@ -251,7 +264,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/tlandsberger/homecloud/main/
 
 `host/playbook.yml` übernimmt: System-Update, automatische Sicherheitsupdates
 (Wartungsfenster **Sonntag 4:00 Uhr**, Reboot 4:30 Uhr), Docker-Installation,
-`proxy`-Netzwerk, optionale zweite Festplatte für Docker-Volumes,
+Docker-Netzwerke `web` und `metrics`, Isolierung der Container, optionale zweite Festplatte für Docker-Volumes,
 optionale Media-Disk unter `/mnt/media` (Automount) und einen systemd-Timer
 für automatische Portainer-Updates (alle 5 Minuten `git pull` + `docker compose up`).
 
@@ -264,6 +277,8 @@ Konfigurationsdateien in `host/`:
 |-----------------------------------|--------------------------------------------------|--------------------------------------|
 | `host/20auto-upgrades`            | `/etc/apt/apt.conf.d/`                           | Automatische Updates aktivieren      |
 | `host/50unattended-upgrades`      | `/etc/apt/apt.conf.d/`                           | Sicherheits-Origins, Reboot 4:30 Uhr |
+| `host/docker-firewall.sh`         | `/usr/local/sbin/`                               | Container voneinander isolieren      |
+| `host/docker-firewall.service`    | `/etc/systemd/system/`                           | Regeln nach jedem Docker-Start setzen |
 | `host/apt-daily-upgrade.override` | `/etc/systemd/system/apt-daily-upgrade.timer.d/` | Wartungsfenster Sonntag 4:00 Uhr     |
 
 **Zweite Festplatte für Docker-Daten (optional)**
@@ -494,6 +509,9 @@ Keine Secrets erforderlich – alle Konfigurationen sind im Compose-File enthalt
 |------------------|--------------------------------------------|
 | `MQTT_USER`      | Benutzername für den MQTT-Broker           |
 | `MQTT_PASSWORD`  | Passwort für den MQTT-Broker               |
+
+In der `configuration.yaml` muss unter `http: trusted_proxies` die Traefik-IP `10.250.1.2` stehen, sonst antwortet
+Home Assistant mit „400: Bad Request“. Der MQTT-Broker heißt für Home Assistant `mosquitto`.
 
 #### application/jellyfin
 

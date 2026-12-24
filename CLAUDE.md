@@ -30,11 +30,13 @@ After a `git push`, Portainer auto-redeploys changed stacks within 60 seconds.
 
 **Internal (LAN):** Browser → CoreDNS (*.tlandsberger.de → NUC LAN-IP) → Traefik:443 → Service
 
-All containers share the external Docker network `proxy`. Traefik discovers services via Docker labels.
+All routed containers join the external Docker network `web` (`10.250.1.0/24`, created by the playbook). Traefik discovers services via Docker labels.
+
+**Container isolation:** `web` is a hub-and-spoke network: `enable_icc=false` blocks all container-to-container traffic, and `host/docker-firewall.sh` (systemd unit `docker-firewall.service`) allows only Traefik (static IP `10.250.1.2`) to open connections. It also stops containers on any `br-*` bridge from reaching host ports (except DNS), which would otherwise bypass the isolation. Containers that must talk to each other need an additional shared network; if both are also in `web`, use a network alias there, because the container name may resolve to the blocked `web` address. Prometheus reaches Traefik (`traefik-metrics`) and CoreDNS via the `metrics` network. Do not attach Traefik to `monitoring`: cloudflared is in there and could then resolve `traefik` to an address outside the trusted `cloudflare` subnet.
 
 cloudflared reaches Traefik's `cloudflare` entrypoint (:8443, not published on the host) only via the `cloudflare` network (fixed subnet `10.250.0.0/24`, created by the cloudflared stack). That entrypoint trusts `X-Forwarded-For` from this subnet only (`forwardedHeaders.trustedIPs`), so services see the real visitor IP Cloudflare puts there; on `websecure` Traefik overwrites the header with the LAN client IP. Services must read the client IP from `X-Forwarded-For` (rightmost non-proxy entry), not from Cloudflare-specific headers.
 
-**Home Assistant Auto-Discovery:** Home Assistant additionally joins a macvlan network (`lan`) with static IP `192.168.11.12` on interface `enp87s0`. This gives it a real LAN presence for mDNS/SSDP discovery. Traefik and inter-container communication still use the `proxy` network. Note: the NUC host (192.168.11.11) cannot reach the macvlan IP directly (Docker limitation) — all host-to-HA traffic goes via the `proxy` network.
+**Home Assistant Auto-Discovery:** Home Assistant additionally joins a macvlan network (`lan`) with static IP `192.168.11.12` on interface `enp87s0`. This gives it a real LAN presence for mDNS/SSDP discovery. Traefik reaches it via the `web` network, Mosquitto via `mqtt`. Note: the NUC host (192.168.11.11) cannot reach the macvlan IP directly (Docker limitation) — all host-to-HA traffic goes via the `web` network.
 
 ### TLS
 
@@ -77,7 +79,7 @@ Approval happens via the **"Renovate Dependency Dashboard"** issue in the GitHub
 - System updates + unattended upgrades (Sunday 04:00, auto-reboot 04:30 if kernel update)
 - systemd-resolved stub listener disabled (required for CoreDNS on port 53)
 - Docker installation via official APT repo (packages: docker-ce, docker-ce-cli, containerd.io, buildx, compose)
-- Docker `proxy` network creation
+- Docker networks `web` and `metrics`, container isolation (`docker-firewall.service`)
 - Optional second disk: interactive prompt, ext4, direkt unter `/var/lib/docker` gemountet (transparent für Docker und alle Tools)
 - Optional media disk: Automount unter `/mnt/media` (exFAT/NTFS/ext4)
 - Portainer auto-update timer: systemd-Timer prüft alle 5 Min. auf Updates (`git pull` + `docker compose up`)

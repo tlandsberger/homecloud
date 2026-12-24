@@ -22,10 +22,10 @@ services:
     volumes:
       - windows_data:/storage
     networks:
-      - proxy
+      - web
     labels:
       - "traefik.enable=true"
-      - "traefik.docker.network=proxy"
+      - "traefik.docker.network=web"
       - "traefik.http.routers.windows-web.rule=Host(`win.tlandsberger.de`)"
       - "traefik.http.routers.windows-web.entrypoints=websecure,cloudflare"
       - "traefik.http.routers.windows-web.tls.certresolver=letsencrypt"
@@ -35,6 +35,6 @@ volumes:
   windows_data:
 
 networks:
-  proxy:
+  web:
     external: true
-    name: proxy
+    name: web

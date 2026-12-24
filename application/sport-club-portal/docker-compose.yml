@@ -22,19 +22,19 @@ services:
     volumes:
       - sport_club_portal_test_data:/data
     networks:
-      - proxy
+      - web
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.wtsv-portal-test.rule=Host(`wtsv-portal-test.tlandsberger.de`)"
       - "traefik.http.routers.wtsv-portal-test.entrypoints=websecure,cloudflare"
       - "traefik.http.routers.wtsv-portal-test.tls.certresolver=letsencrypt"
       - "traefik.http.services.wtsv-portal-test.loadbalancer.server.port=8000"
-      - "traefik.docker.network=proxy"
+      - "traefik.docker.network=web"
 
 volumes:
   sport_club_portal_test_data:
 
 networks:
-  proxy:
+  web:
     external: true
-    name: proxy
+    name: web
