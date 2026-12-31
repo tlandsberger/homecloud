@@ -17,8 +17,14 @@ services:
       - ACME_EMAIL=${ACME_EMAIL}
       - CF_DNS_API_TOKEN=${CF_DNS_API_TOKEN}
     networks:
-      - proxy
-      - cloudflare
+      # Feste IP: Die Firewall-Regeln (host/docker-firewall.sh) erlauben nur ihr, im Netz „web“ Verbindungen aufzubauen
+      web:
+        ipv4_address: 10.250.1.2
+      cloudflare:
+      # Eigener Name, weil „traefik“ auch in „web“ auflöst und Prometheus dort blockiert wird
+      metrics:
+        aliases:
+          - traefik-metrics
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.traefik.rule=Host(`traefik.tlandsberger.de`)"
@@ -28,7 +34,7 @@ services:
       - "traefik.http.routers.traefik.middlewares=traefik-auth"
       - "traefik.http.middlewares.traefik-auth.basicauth.users=${TRAEFIK_DASHBOARD_AUTH}"
       - "prometheus.scrape=true"
-      - "prometheus.port=traefik:8082"
+      - "prometheus.port=traefik-metrics:8082"
 
 configs:
   traefik_static:
@@ -59,7 +65,7 @@ configs:
       providers:
         docker:
           exposedByDefault: false
-          network: proxy
+          network: web
 
       certificatesResolvers:
         letsencrypt:
@@ -87,9 +93,12 @@ volumes:
   traefik_certs:
 
 networks:
-  proxy:
+  web:
     external: true
-    name: proxy
+    name: web
   cloudflare:
     external: true
     name: cloudflare
+  metrics:
+    external: true
+    name: metrics

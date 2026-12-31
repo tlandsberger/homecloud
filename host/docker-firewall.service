@@ -1,0 +1,13 @@
+[Unit]
+Description=Firewall-Regeln zur Isolierung der Docker-Container
+After=docker.service
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/docker-firewall.sh
+
+[Install]
+WantedBy=docker.service

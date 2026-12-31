@@ -12,7 +12,8 @@ services:
     hostname: homeassistant
     mac_address: "02:42:c0:a8:0b:0c"
     networks:
-      proxy:
+      web:
+      mqtt:
       lan:
         ipv4_address: 192.168.11.12
     labels:
@@ -27,7 +28,7 @@ services:
       - "traefik.http.routers.vacuumrobot.service=vacuumrobot"
       - "traefik.http.routers.vacuumrobot.tls.certresolver=letsencrypt"
       - "traefik.http.services.vacuumrobot.loadbalancer.server.url=http://vacuum-robot.fritz.box"
-      - "traefik.docker.network=proxy"
+      - "traefik.docker.network=web"
 
   mosquitto:
     image: eclipse-mosquitto:2.1.4-alpine
@@ -51,7 +52,7 @@ services:
     ports:
       - "1883:1883"
     networks:
-      - proxy
+      - mqtt
 
 configs:
   mosquitto_config:
@@ -68,9 +69,11 @@ volumes:
   mosquitto_data:
 
 networks:
-  proxy:
+  web:
     external: true
-    name: proxy
+    name: web
+  # Home Assistant ↔ Mosquitto (im Netz „web“ erreichen sich Container nicht)
+  mqtt:
   lan:
     driver: macvlan
     driver_opts:

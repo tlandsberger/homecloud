@@ -11,7 +11,7 @@ services:
       - source: corefile
         target: /etc/coredns/Corefile
     networks:
-      - proxy
+      - metrics
     labels:
       - "prometheus.scrape=true"
       - "prometheus.port=coredns:9153"
@@ -38,6 +38,6 @@ configs:
       }
 
 networks:
-  proxy:
+  metrics:
     external: true
-    name: proxy
+    name: metrics

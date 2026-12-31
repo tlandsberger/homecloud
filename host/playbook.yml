@@ -191,13 +191,50 @@
         daemon_reload: true
       when: media_uuid != ""
 
-    # --- Docker proxy-Netzwerk ---
-    - name: Docker proxy-Netzwerk anlegen
+    # --- Docker-Netzwerke ---
+    # web: Traefik und alle Dienste mit Route. Container erreichen sich darin nicht (enable_icc=false), nur Traefik
+    # darf Verbindungen aufbauen (docker-firewall.sh). Traefik hat die feste IP 10.250.1.2, alle anderen Container
+    # bekommen ihre aus der oberen Hälfte.
+    - name: Docker web-Netzwerk anlegen
       ansible.builtin.command:
-        cmd: docker network create proxy
+        cmd: >-
+          docker network create web
+          --subnet 10.250.1.0/24 --gateway 10.250.1.1 --ip-range 10.250.1.128/25
+          -o com.docker.network.bridge.name=br-web
+          -o com.docker.network.bridge.enable_icc=false
       register: network_result
       changed_when: network_result.rc == 0
       failed_when: network_result.rc != 0 and 'already exists' not in network_result.stderr
+
+    # metrics: Prometheus fragt darüber Traefik und CoreDNS ab
+    - name: Docker metrics-Netzwerk anlegen
+      ansible.builtin.command:
+        cmd: docker network create metrics
+      register: metrics_network_result
+      changed_when: metrics_network_result.rc == 0
+      failed_when: metrics_network_result.rc != 0 and 'already exists' not in metrics_network_result.stderr
+
+    # --- Container voneinander isolieren ---
+    - name: docker-firewall.sh deployen
+      ansible.builtin.copy:
+        src: docker-firewall.sh
+        dest: /usr/local/sbin/docker-firewall.sh
+        mode: "0755"
+      register: docker_firewall_script
+
+    - name: docker-firewall.service deployen
+      ansible.builtin.copy:
+        src: docker-firewall.service
+        dest: /etc/systemd/system/docker-firewall.service
+        mode: "0644"
+      register: docker_firewall_unit
+
+    - name: docker-firewall.service aktivieren und starten
+      ansible.builtin.systemd:
+        name: docker-firewall.service
+        state: "{{ 'restarted' if docker_firewall_script is changed or docker_firewall_unit is changed else 'started' }}"
+        enabled: true
+        daemon_reload: true
 
     # --- Portainer bootstrappen ---
     - name: Portainer starten
